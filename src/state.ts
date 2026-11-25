@@ -22,6 +22,8 @@ export interface CurrentCapture {
     height: number;
     scaleFactor: number;
     timestamp: number;
+    // True when the observed target received keyboard focus from a click.
+    keyboardFocus?: boolean;
 }
 
 export interface OperationState {

@@ -6,6 +6,7 @@ import {
     outcomeAfterObservedValues,
     parseKeyChord,
     prepareAction,
+    preparedEstablishesFocus,
     type ActionState,
     type EngineAction,
     type PreparedAction,
@@ -379,6 +380,10 @@ async function resolvePublicWindow(window: WindowRef, signal?: AbortSignal): Pro
         if (typeof window.id === "number") return root.windowId === window.id;
         return root.windowRef === window.id || root.rootRef === window.id;
     });
+    if (byId.length === 0) {
+        const strongId = typeof window.id === "number" ? window.id > 0 : String(window.id).trim() !== "" && String(window.id) !== "0";
+        if (strongId) throw new Error(`Window '${window.app}' (${window.id}) was not found. Call list_apps again.`);
+    }
     const app = normalizeText(window.app);
     const appRoots = roots.filter((root) => normalizeText(root.appName) === app);
     const listableAppRoots = appRoots.filter(isListableRoot);
@@ -403,13 +408,14 @@ async function ensureReady(ctx: ExtensionContext, signal?: AbortSignal): Promise
     await currentPlatformBackend.ensureReady(ctx, {}, signal);
 }
 
-function captureForLook(look: LookResponse): CurrentCapture {
+function captureForLook(look: LookResponse, keyboardFocus = false): CurrentCapture {
     return {
         stateId: randomUUID(),
         width: look.image?.width ?? 0,
         height: look.image?.height ?? 0,
         scaleFactor: look.window.scaleFactor,
         timestamp: Date.now(),
+        keyboardFocus,
     };
 }
 
@@ -426,7 +432,7 @@ async function performLook(target: ResolvedTarget, includeText: boolean, include
 async function captureTarget(
     target: ResolvedTarget,
     state: OperationState,
-    options: { includeText: boolean; includeScreenshot: boolean },
+    options: { includeText: boolean; includeScreenshot: boolean; keyboardFocus?: boolean },
     signal?: AbortSignal,
 ): Promise<CaptureResult> {
     const look = await performLook(target, options.includeText, options.includeScreenshot, signal);
@@ -436,7 +442,7 @@ async function captureTarget(
     );
     look.parsedOutline = outline;
     look.outline = outline.root;
-    const capture = captureForLook(look);
+    const capture = captureForLook(look, options.keyboardFocus ?? false);
     setCurrentTarget(target);
     state.currentCapture = capture;
     state.currentLook = look;
@@ -639,11 +645,11 @@ function prepareUiAction(action: EngineAction, state: ActionState, look: LookRes
     });
 }
 
-function prepareUiTransaction(actions: EngineAction[], look: LookResponse, headless: boolean): PreparedAction[] {
-    const actionState: ActionState = { currentFocus: false };
+function prepareUiTransaction(actions: EngineAction[], look: LookResponse, headless: boolean, initialFocus = false): PreparedAction[] {
+    const actionState: ActionState = { currentFocus: initialFocus };
     return actions.map((action) => {
         const prepared = prepareUiAction(action, actionState, look, headless);
-        if (prepared.establishesFocus) actionState.currentFocus = true;
+        if (preparedEstablishesFocus(prepared)) actionState.currentFocus = true;
         return prepared;
     });
 }
@@ -762,6 +768,7 @@ async function performAct(params: ActParams, signal?: AbortSignal): Promise<Agen
     if (params.window) verifyWindow(params.window, target);
     const look = currentLookOrThrow();
     const headless = getComputerUseConfig().headless;
+    const hadKeyboardFocus = Boolean(state.currentCapture?.keyboardFocus);
     const baseView = { stateId: state.currentCapture!.stateId, outline: state.currentOutline! };
     const condition = params.expect ? conditionFromInput(params.expect, baseView.outline) : undefined;
     const scopeNode = condition ? conditionScopeNode(baseView.outline, condition) : undefined;
@@ -805,7 +812,7 @@ async function performAct(params: ActParams, signal?: AbortSignal): Promise<Agen
     }
 
     if (!engineActions.length && !shouldActivate) throw new Error("act.actions did not contain a performable action.");
-    const preparedActions = prepareUiTransaction(engineActions, look, headless);
+    const preparedActions = prepareUiTransaction(engineActions, look, headless, hadKeyboardFocus);
     let activation = { activated: false, raised: false, unminimized: false };
     if (shouldActivate) {
         const focused = await currentPlatformBackend.focusWindow({ pid: target.pid, windowId: target.windowId, rootRef: target.nativeWindowRef }, signal);
@@ -850,7 +857,9 @@ async function performAct(params: ActParams, signal?: AbortSignal): Promise<Agen
             } else {
                 await sleep(settleMsForExecution(execution), signal);
             }
-            const capture = await captureTarget(target, state, { includeText: true, includeScreenshot: Boolean(params.includeScreenshot) }, signal);
+            const capture = await captureTarget(target, state, { includeText: true, includeScreenshot: Boolean(params.includeScreenshot), keyboardFocus: hadKeyboardFocus }, signal);
+            const establishedKeyboardFocus = preparedActions.some(preparedEstablishesFocus);
+            capture.capture.keyboardFocus = establishedKeyboardFocus && execution.outcome !== "didnt" ? true : hadKeyboardFocus;
             execution.outcome = outcomeAfterObservedValues(execution.outcome ?? "unknown", executedActions, (ref) => nodeByRef(capture.outline, ref)?.value);
             const transition = changesBetween(baseView.outline, capture.outline);
             const useDiff = !transition.useFullView;
@@ -915,7 +924,7 @@ async function performGetWindowState(params: GetWindowStateParams, signal?: Abor
     const capture = (await resourceScheduler.read(key, async (epoch) => {
         state.epoch = epoch;
         state.resourceKey = key;
-        return await captureTarget(target, state, { includeText, includeScreenshot }, signal);
+        return await captureTarget(target, state, { includeText, includeScreenshot, keyboardFocus: state.currentCapture?.keyboardFocus }, signal);
     })).value;
     return buildStateResult(capture.target, state, {
         includeText,
@@ -940,7 +949,7 @@ async function performWaitFor(params: WaitForParams, signal?: AbortSignal): Prom
         await resourceScheduler.read(key, async (epoch) => {
             state.epoch = epoch;
             state.resourceKey = key;
-            return await captureTarget(target, state, { includeText: true, includeScreenshot: false }, signal);
+            return await captureTarget(target, state, { includeText: true, includeScreenshot: false, keyboardFocus: state.currentCapture?.keyboardFocus }, signal);
         });
     }
     if (!state.currentLook || !state.currentOutline || !state.currentCapture) throw new Error("No observation state is available.");
@@ -960,7 +969,7 @@ async function performWaitFor(params: WaitForParams, signal?: AbortSignal): Prom
         timeoutMs: condition.timeoutMs,
     }, { signal, timeoutMs: condition.timeoutMs + 2_000 });
     const key = state.resourceKey ?? desktopResourceKey(target);
-    const refreshed = (await resourceScheduler.readAt(key, state.epoch ?? 0, async () => await captureTarget(target, state, { includeText: true, includeScreenshot: false }, signal))).value;
+    const refreshed = (await resourceScheduler.readAt(key, state.epoch ?? 0, async () => await captureTarget(target, state, { includeText: true, includeScreenshot: false, keyboardFocus: state.currentCapture?.keyboardFocus }, signal))).value;
     const transition = changesBetween(baseView.outline, refreshed.outline);
     const useDiff = !transition.useFullView;
     const matches = searchOutline(refreshed.outline, condition.text, condition.role, undefined, 1);
@@ -988,7 +997,7 @@ async function performListApps(params: ListAppsParams, signal?: AbortSignal): Pr
         if (!isListableRoot(root)) return false;
         if (!includeMinimized && root.isMinimized) return false;
         if (params.pid !== undefined && root.pid !== params.pid) return false;
-        if (appFilter && normalizeText(root.appName) !== appFilter) return false;
+        if (appFilter && !normalizeText(root.appName).includes(appFilter)) return false;
         if (titleFilter && !normalizeText(root.title).includes(titleFilter)) return false;
         return true;
     }).sort((a, b) => Number(b.isFocused) - Number(a.isFocused) || a.zOrder - b.zOrder);

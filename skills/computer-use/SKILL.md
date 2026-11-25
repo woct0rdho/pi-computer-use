@@ -20,7 +20,7 @@ list_apps -> get_window_state -> act -> act -> wait_for
 - If the target closes or a modal opens, act may return `nextWindows`. Use one directly.
 - Observe again only when the outcome is `unknown`, the view is `full`, or capture failed.
 - Use `wait_for` for asynchronous UI. Do not poll or sleep.
-- After a click establishes editable focus, omit `elementIndex` from `type_text`/`press_key`. This focus chaining requires foreground mode.
+- A click, including a coordinate click, establishes keyboard focus for subsequent calls. Omit `elementIndex` from `type_text`/`press_key`. This focus chaining requires foreground mode.
 - Headless mode is for UIA patterns only. Keyboard text needs foreground mode.
 - Key chords use one string, e.g. `Control+End`.
 

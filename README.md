@@ -51,7 +51,7 @@ act({
 
 `act` returns a successor `stateId` and a diff. Use that state for the next action. Set `includeScreenshot: true` when you need a visual successor. If a modal opens or the target closes, use the returned `nextWindows`. Call `get_window_state` again only when the outcome is `unknown`, the view is `full`, or capture failed.
 
-Coordinates are window-relative screenshot pixels. Use `elementIndex` when the target has a UIA element. Use `x`/`y` for visual targets.
+Coordinates are window-relative screenshot pixels. Use `elementIndex` when the target has a UIA element. Use `x`/`y` for visual targets. A coordinate click establishes keyboard focus for the successor state, so a later `type_text`/`press_key` can continue without repeating the click.
 
 ## Pi codemode
 

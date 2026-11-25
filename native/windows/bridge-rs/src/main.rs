@@ -864,7 +864,14 @@ fn handle_act(args: &Value) -> Result<Value, ProtocolError> {
     let mut response = match &parsed.target {
         input::ActTarget::Ref(reference) => act_on_ref(args, &parsed, &record, reference)?,
         input::ActTarget::Point { x, y } => {
-            if !record.has_image {
+            let preserve_focus = parsed
+                .params
+                .get("preserveFocus")
+                .and_then(Value::as_bool)
+                .unwrap_or(false);
+            let focus_only_input = preserve_focus
+                && matches!(parsed.action.as_str(), "typeText" | "keypress");
+            if !record.has_image && !focus_only_input {
                 return Err(ProtocolError::new(
                     "Coordinate targeting is unavailable for this outline-only root",
                     ErrorCode::CoordinateUnavailableForRoot,
@@ -888,11 +895,6 @@ fn handle_act(args: &Value) -> Result<Value, ProtocolError> {
                 }
             }
             with_physical_input(|| {
-                let preserve_focus = parsed
-                    .params
-                    .get("preserveFocus")
-                    .and_then(Value::as_bool)
-                    .unwrap_or(false);
                 if !preserve_focus {
                     window::ensure_foreground(record.hwnd)?;
                 }

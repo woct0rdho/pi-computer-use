@@ -9,6 +9,7 @@ const extension = read("extensions/computer-use.ts");
 const bridge = read("src/bridge.ts");
 const contract = read("src/contract.ts");
 const actions = read("src/actions.ts");
+const state = read("src/state.ts");
 const view = read("src/view.ts");
 const windowsBackend = read("src/platform/windows/backend.ts");
 const windowsMain = read("native/windows/bridge-rs/src/main.rs");
@@ -63,7 +64,8 @@ check("state-scoped successor contract", () => {
 
 check("action engine is consolidated", () => {
     assert(actions.includes("EngineAction") && actions.includes("prepareAction") && actions.includes("canRetryInForeground"), "action engine missing");
-    assert(actions.includes("parseKeyChord"), "key chord parser missing");
+    assert(actions.includes("parseKeyChord") && actions.includes("preparedEstablishesFocus"), "action focus/key parsing missing");
+    assert(state.includes("keyboardFocus"), "keyboard focus persistence missing");
     assert(bridge.includes("prepareUiTransaction") && bridge.includes("dispatchUiTransaction") && bridge.includes("actBatch"), "native transaction seam missing");
     assert(contract.includes("nextWindows"), "act successor windows missing");
     assert(extension.includes("includeScreenshot"), "act screenshot control missing");

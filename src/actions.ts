@@ -136,8 +136,8 @@ function nativeTarget(action: EngineAction, operation: PreparedAction["action"],
 }
 
 function focusedTarget(env: ActionEnvironment): ActionTarget {
-    if (!env.image) throw new Error("Focused keyboard input requires an image-bearing state.");
-    return { focus: { x: Math.floor(env.image.width / 2), y: Math.floor(env.image.height / 2) } };
+    // Native keyboard delivery only uses the focus marker, not this point.
+    return { focus: { x: env.image ? Math.floor(env.image.width / 2) : 0, y: env.image ? Math.floor(env.image.height / 2) : 0 } };
 }
 
 function containsEditable(node: OutlineNode): boolean {
@@ -161,6 +161,10 @@ export function prepareAction(action: EngineAction, state: ActionState, env: Act
         case "scroll": return { action: operation, target, params: { scrollX: scrollDelta(action.scrollX), scrollY: scrollDelta(action.scrollY) }, establishesFocus: false, usesCurrentFocus: false, needsForeground: false };
         case "drag": return { action: operation, target, params: { path: path(action.path, env) }, establishesFocus: false, usesCurrentFocus: false, needsForeground: false };
     }
+}
+
+export function preparedEstablishesFocus(action: PreparedAction): boolean {
+    return action.establishesFocus || (action.action === "click" && "x" in action.target);
 }
 
 export function canRetryInForeground(action: PreparedAction, outcome: "worked" | "didnt" | "unknown", headless: boolean): boolean {

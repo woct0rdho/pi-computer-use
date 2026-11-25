@@ -38,6 +38,7 @@ extension tool
 - internal native `lookId`
 - full UIA `Outline`
 - optional screenshot
+- keyboard-focus state
 - resource key and epoch
 
 `get_window_state` creates a state. `act` and `wait_for` create a successor. Cached queries use the stored outline and do not recapture.
@@ -78,7 +79,7 @@ activate     -> focusWindow
 
 `actions.ts` validates targets, resolves element references, preserves click-established focus, and decides when a failed keyboard action may safely retry in the foreground.
 
-The bridge preflights the entire transaction before incrementing the resource epoch, then prefers semantic UIA execution. It escalates to foreground input only when the operation requires it or a side-effect-free keyboard attempt conclusively failed. Pointer actions are never replayed after an ambiguous result. If the target closes or a modal appears, `act` returns `nextWindows` so the model can continue without a blind root search.
+The bridge preflights the entire transaction before incrementing the resource epoch, then prefers semantic UIA execution. It escalates to foreground input only when the operation requires it or a side-effect-free keyboard attempt conclusively failed. Pointer actions are never replayed after an ambiguous result. A coordinate or editable click records keyboard focus in the successor capture, so a later `act` can continue typing without repeating the click. If the target closes or a modal appears, `act` returns `nextWindows` so the model can continue without a blind root search.
 
 ## Native Windows layer
 

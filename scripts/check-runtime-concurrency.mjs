@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { canRetryInForeground, outcomeAfterCheck, outcomeAfterObservedValues, parseKeyChord, prepareAction } from "../src/actions.ts";
+import { canRetryInForeground, outcomeAfterCheck, outcomeAfterObservedValues, parseKeyChord, prepareAction, preparedEstablishesFocus } from "../src/actions.ts";
 import { nodeByRef, parseLookResponse } from "../src/outline.ts";
 import { ResourceScheduler, StateStore, StaleResourceStateError } from "../src/runtime.ts";
 import { changesBetween, stabilizeRefs } from "../src/view.ts";
@@ -63,6 +63,11 @@ const pictureClick = prepareAction({ action: "click", ref: pictureTarget.ref }, 
 assert.equal(pictureClick.needsForeground, true, "picture-only clicks should use foreground pointer delivery");
 const preparedType = prepareAction({ action: "typeText", text: "hello" }, { currentFocus: true }, actionEnv);
 assert.equal(preparedType.usesCurrentFocus, true, "focused typing did not preserve click-established focus");
+const coordinateClick = prepareAction({ action: "click", x: 20, y: 30 }, { currentFocus: false }, actionEnv);
+assert.equal(preparedEstablishesFocus(coordinateClick), true, "coordinate clicks should establish keyboard focus");
+assert.equal(preparedEstablishesFocus(preparedType), false, "keyboard actions should not report a new focus source");
+const focusOnlyType = prepareAction({ action: "typeText", text: "hello" }, { currentFocus: true }, { ...actionEnv, image: undefined });
+assert.deepEqual(focusOnlyType.target, { focus: { x: 0, y: 0 } }, "focused typing should not require a screenshot on a successor state");
 assert.equal(canRetryInForeground(preparedType, "didnt", false), true, "side-effect-free failed typing should retry in the foreground");
 assert.equal(canRetryInForeground(preparedClick, "unknown", false), false, "ambiguous pointer actions must not be replayed");
 assert.equal(outcomeAfterCheck("unknown", "verified"), "worked", "newly verified evidence did not prove the request worked");

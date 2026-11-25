@@ -28,7 +28,7 @@ Every observation is immutable. `get_window_state` returns a `stateId`. `act` an
 
 Pass the returned object to the first `get_window_state` or when you want explicit validation. Do not reconstruct it from guessed app names or process IDs. State-scoped calls may omit `window` when `stateId` already owns the target. If both are omitted, `get_window_state` and `wait_for` use the foreground window.
 
-`list_apps` returns both grouped `apps` and a flat `windows` array. It also reports `kind`, `pid`, `isForeground`, `isMinimized`, and `bounds` for selection. Those fields are optional when passing the window back.
+`list_apps` returns both grouped `apps` and a flat `windows` array. It also reports `kind`, `pid`, `isForeground`, `isMinimized`, and `bounds` for selection. Those fields are optional when passing the window back. The `app` and `title` filters are case-insensitive substrings.
 
 ## Observation
 
@@ -107,7 +107,7 @@ Supported actions:
 Rules:
 - `click` requires exactly one of `elementIndex` or `x`/`y`.
 - Coordinates are window-relative screenshot pixels. Do not add screenshot origin offsets.
-- After a click that establishes editable focus, omit `elementIndex` from `type_text`/`press_key` to continue in that focus. This chaining requires `headless: false`.
+- After a click that establishes editable focus, omit `elementIndex` from `type_text`/`press_key` to continue in that focus. Coordinate clicks also establish focus, and the focus survives into the successor `stateId`. This chaining requires `headless: false`.
 - Batch only actions that do not need an intermediate observation.
 - `expect` waits for and verifies a semantic postcondition.
 - Set `includeScreenshot: true` to capture the successor with a screenshot. Use it for canvas apps or visual verification.
