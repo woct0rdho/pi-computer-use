@@ -30,10 +30,11 @@ The helper declares per-monitor-v2 DPI awareness and reports `scaleFactor = GetD
 
 `look` combines:
 - UIA control-view extraction
-- optional Windows.Graphics.Capture
-- PrintWindow/GDI fallback
+- optional window-only screenshot via PrintWindow, with a GDI BitBlt fallback when the captured bitmap is blank
 - bounded outline extraction
 - native look ownership
+
+Windows Graphics Capture, DXGI desktop capture, and full-desktop capture are not implemented. Screenshots cover only the selected target window.
 
 The TypeScript layer assigns numeric element indexes from the stable internal refs and folds the full tree for the model.
 

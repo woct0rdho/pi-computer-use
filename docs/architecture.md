@@ -28,7 +28,7 @@ extension tool
   -> resource scheduler
   -> platform backend
   -> windows-bridge.exe
-  -> UIA / WGC / SendInput
+  -> UIA / PrintWindow+GDI / SendInput
 ```
 
 ### State ownership
@@ -85,7 +85,7 @@ The bridge preflights the entire transaction before incrementing the resource ep
 
 `windows-bridge.exe` is a stdio JSON-lines helper with:
 - UIA control-view extraction
-- WGC capture with PrintWindow/GDI fallback
+- PrintWindow capture with GDI BitBlt fallback (window-only. Windows Graphics Capture is not used)
 - SendInput and foreground validation
 - native `actBatch`
 - UIA `uiaReadText`

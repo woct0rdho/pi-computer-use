@@ -1,7 +1,7 @@
 {
 	"name": "pi-computer-use",
 	"version": "0.5.1",
-	"description": "Pi extension that lets AI agents observe and control Windows apps.",
+	"description": "Codex-like computer use in Pi.",
 	"type": "module",
 	"keywords": [
 		"pi-package",
